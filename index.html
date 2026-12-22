@@ -132,12 +132,11 @@ const INSTALL_LOG = [
 const REFUSALS = [
   'Error: predmet z prváku tvrdí opak',
   'Error: "zajtra" nie je platný dátum',
-  'Error: too many retries. Voľba 3 bola odinštalovaná.',
+  'Error: too many retries. Voľba 2 bola odinštalovaná.',
 ]
 
 const YES = { label: '1. Áno', reply: '✓ povolené' }
-const ALWAYS = { label: '2. Áno a už sa nepýtať', reply: '✓ uložené do ~/.michal/settings.json' }
-const NO = { label: '3. Nie, všetko zvládnem sám' }
+const NO = { label: '2. Nie, všetko zvládnem sám' }
 
 const TREE = [
   '          ★          ',
@@ -259,13 +258,13 @@ const askPermission = choices => new Promise(resolve => {
 
 const waitForApproval = async () => {
   for (const refusal of REFUSALS) {
-    const choice = await askPermission([YES, ALWAYS, NO])
+    const choice = await askPermission([YES, NO])
     if (choice !== NO) return choice
     isFast = false
     print(refusal, 'err')
     await sleep(1300)
   }
-  return askPermission([YES, ALWAYS])
+  return askPermission([YES])
 }
 
 const createTreeRow = (row, index) => {
