@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1a1915">
+<title>npm install vianoce</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎄</text></svg>">
+<style>
+  :root {
+    --bg: #1a1915;
+    --text: #f0eee6;
+    --muted: #9c998c;
+    --orange: #d97757;
+    --green: #8fb573;
+    --red: #e0675c;
+    --yellow: #e3b75f;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body {
+    display: flex;
+    flex-direction: column;
+    min-height: 100dvh;
+    background: var(--bg);
+    color: var(--text);
+    font: clamp(12.5px, 3.6vw, 16px)/1.55 ui-monospace, "SF Mono", Menlo, Consolas, "Roboto Mono", monospace;
+    overflow-x: hidden;
+    -webkit-text-size-adjust: 100%;
+  }
+  .snow { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: -1; }
+  .snow span {
+    position: absolute;
+    top: -2em;
+    color: var(--text);
+    opacity: .28;
+    animation: fall linear infinite;
+  }
+  @keyframes fall { to { transform: translate(var(--drift), calc(100vh + 4em)); } }
+
+  .garland { flex: none; height: calc(70px + env(safe-area-inset-top)); padding-top: calc(8px + env(safe-area-inset-top)); overflow: hidden; }
+  .garland svg { display: block; }
+  .bulb { animation: twinkle 1.1s ease-in-out infinite alternate; }
+  .bulb .halo { animation: halo 1.1s ease-in-out infinite alternate; animation-delay: inherit; }
+  @keyframes twinkle { 0%, 20% { opacity: .2; } 80%, 100% { opacity: 1; } }
+  @keyframes halo { 0%, 30% { opacity: 0; } 80%, 100% { opacity: 1; } }
+
+  main {
+    flex: 1;
+    width: 100%;
+    max-width: 660px;
+    margin: 0 auto;
+    padding: 12px 16px calc(32px + env(safe-area-inset-bottom));
+  }
+  .line { padding-left: 2ch; text-indent: -2ch; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .ok::first-letter { color: var(--green); }
+  .warn { color: var(--yellow); }
+  .err { color: var(--red); }
+  .muted { color: var(--muted); }
+  .progress { margin-top: 1em; color: var(--orange); white-space: pre; }
+  .typing::after { content: "▋"; color: var(--orange); animation: blink 1s steps(2) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; touch-action: manipulation; }
+  button:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+  .start {
+    display: grid;
+    place-content: center;
+    gap: 1.2em;
+    width: 100%;
+    min-height: 80dvh;
+    text-align: center;
+  }
+  .start b { color: var(--orange); font-size: 3em; line-height: 1; }
+
+  .dialog {
+    margin-top: 1.2em;
+    padding: 1em;
+    border: 1px solid var(--orange);
+    border-radius: 8px;
+    background: var(--bg);
+  }
+  .dialog p { margin-bottom: .8em; }
+  .dialog p span { color: var(--orange); }
+  .choice { display: block; width: 100%; min-height: 44px; padding: 0 .4em; text-align: left; border-radius: 4px; }
+  .choice::before { content: "❯ "; color: var(--orange); visibility: hidden; }
+  .dialog:not(:hover) .choice:focus::before,
+  .choice:hover::before { visibility: visible; }
+  .choice:hover, .dialog:not(:hover) .choice:focus { color: var(--orange); }
+
+  .tree { width: max-content; margin: 0 auto 1.4em; color: var(--green); font-family: inherit; line-height: 1.3; }
+  .tree .star { color: var(--yellow); }
+  .tree .trunk { color: var(--orange); }
+  .light { animation: glow 1.6s ease-in-out infinite alternate; }
+  @keyframes glow { from { opacity: .25; } to { opacity: 1; } }
+
+  .gift { padding: 1em; border: 1px solid var(--orange); border-radius: 8px; background: var(--bg); }
+  .gift h1 { margin-bottom: .5em; color: var(--orange); font-size: 1.2em; }
+  .message { margin: 1.2em 0 .6em; }
+  .license summary { min-height: 44px; line-height: 44px; color: var(--orange); cursor: pointer; }
+  .license .line { margin-bottom: .4em; }
+  .agree { min-height: 44px; margin: .4em 0 .8em; padding: 0 1em; border: 1px solid var(--orange); border-radius: 6px; }
+  .again { min-height: 44px; padding: 0; color: var(--muted); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .snow { display: none; }
+    .light, .bulb, .bulb .halo, .typing::after { animation: none; }
+  }
+</style>
+</head>
+<body>
+<div class="snow" aria-hidden="true"></div>
+<header class="garland" aria-hidden="true"></header>
+<main></main>
+
+<script>
+const COMMAND = '$ npm install vianoce --for=michal'
+
+const INSTALL_LOG = [
+  { type: 'ok', text: '✓ sosovicova-polievka@24.12.0' },
+  { type: 'ok', text: '✓ rybie-file@2.0.0 (3 already eaten)' },
+  { type: 'ok', text: '✓ zemiakovy-salat@5.0.0 (5 kg, extra majo)' },
+  { type: 'ok', text: '✓ michal@2.0.0 (2. ročník, stable-ish)' },
+  { type: 'warn', text: '⚠\uFE0E michal@2.0.0 requires motivacia@^1.0.0 but none was installed' },
+  { type: 'err', text: '✗ removing lenivost... permission denied' },
+  { type: 'warn', text: '⚠\uFE0E ucenie@1.0.0 deprecated: "začnem zajtra"' },
+  { type: 'warn', text: '⚠\uFE0E 1 unresolved dependency from prvy-rocnik' },
+  { type: 'muted', text: '└─predmet@??? (brat nevie aký, haha)' },
+  { type: 'ok', text: '✓ found solution: claude@6-mesiacov' },
+]
+
+const REFUSALS = [
+  'Error: predmet z prváku tvrdí opak',
+  'Error: "zajtra" nie je platný dátum',
+  'Error: too many retries. Voľba 3 bola odinštalovaná.',
+]
+
+const YES = { label: '1. Áno', reply: '✓ povolené' }
+const ALWAYS = { label: '2. Áno a už sa nepýtať', reply: '✓ uložené do ~/.michal/settings.json' }
+const NO = { label: '3. Nie, všetko zvládnem sám' }
+
+const TREE = [
+  '          ★          ',
+  '         /o\\         ',
+  '        /  *\\        ',
+  '       /_o___\\       ',
+  '        / * \\        ',
+  '       / o  *\\       ',
+  '      /_*___o_\\      ',
+  '       /  o  \\       ',
+  '      / *   o \\      ',
+  '     / o  *    \\     ',
+  '    /____o___*__\\    ',
+  '         |_|         ',
+]
+
+const GIFT = {
+  title: '🎁 Claude Pro na 6 mesiacov',
+  details: [
+    '+ lekcie Claude Code od Adama (free tier)',
+    'sponzoruje: tvoj brat Adam',
+    'aktivácia: ozvi sa bratovi',
+  ],
+  message: 'Učiť sa za teba nebude, ale o tretej ráno ti to vysvetlí aj piatykrát. Ten predmet z prváku tento rok dáme. Veselé Vianoce, Michal!',
+}
+
+const LICENSE = {
+  command: '$ cat LICENSE',
+  terms: [
+    '1. Michal sa zaväzuje začať sa učiť aspoň deň pred skúškou.',
+    '2. Zadania si najprv skúsi sám.',
+    '3. "Začnem zajtra" sa nepovažuje za plán.',
+  ],
+  agree: 'Súhlasím, aj tak to nikto nečíta',
+  signed: '✓ podpísané, platí aj cez skúškové',
+}
+
+const LIGHT_COLORS = ['var(--orange)', 'var(--red)', 'var(--yellow)', 'var(--text)']
+const BAR_WIDTH = 15
+
+const BULB_COLORS = ['#e8635a', '#f5c04e', '#5b8def', '#62b87a', '#ec77ad']
+const GARLAND_SWAG = 112
+const DOT_GAP = 4
+
+const screen = document.querySelector('main')
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches
+let isFast = false
+
+const sleep = ms => new Promise(resolve => setTimeout(resolve, isFast ? ms / 8 : ms))
+
+const createElement = (tag, className = '', text = '') =>
+  Object.assign(document.createElement(tag), { className, textContent: text })
+
+const scrollToEnd = () => window.scrollTo({ top: document.body.scrollHeight })
+
+const print = (text, type = '') => {
+  const line = createElement('div', `line ${type}`, text)
+  screen.append(line)
+  scrollToEnd()
+  return line
+}
+
+const formatProgress = percent => {
+  const filled = Math.floor((percent / 100) * BAR_WIDTH)
+  return `[${'█'.repeat(filled)}${'░'.repeat(BAR_WIDTH - filled)}] ${percent} %`
+}
+
+const waitForStart = () => new Promise(resolve => {
+  const button = createElement('button', 'start')
+  button.append(createElement('b', '', '✻'), createElement('span', '', 'Ťukni a spusti'))
+  button.addEventListener('click', event => {
+    event.stopPropagation()
+    resolve()
+  }, { once: true })
+  screen.replaceChildren(button)
+})
+
+const typeCommand = async () => {
+  const line = print('', 'typing')
+  for (const char of COMMAND) {
+    line.textContent += char
+    await sleep(65)
+  }
+  await sleep(600)
+  line.classList.remove('typing')
+}
+
+const install = async () => {
+  const progress = createElement('div', 'progress', formatProgress(0))
+  screen.append(progress)
+  for (const [index, { type, text }] of INSTALL_LOG.entries()) {
+    await sleep(1700)
+    progress.before(createElement('div', `line ${type}`, text))
+    progress.textContent = formatProgress(Math.round(((index + 1) / INSTALL_LOG.length) * 99))
+    scrollToEnd()
+  }
+  await sleep(2200)
+  return progress
+}
+
+const askPermission = choices => new Promise(resolve => {
+  const dialog = createElement('section', 'dialog')
+  const question = createElement('p')
+  question.append(createElement('span', '', '✻ '), 'Claude chce pre teba pracovať 6 mesiacov. Povoliť?')
+  const buttons = choices.map(choice => {
+    const button = createElement('button', 'choice', choice.label)
+    button.addEventListener('click', event => {
+      event.stopPropagation()
+      dialog.remove()
+      resolve(choice)
+    }, { once: true })
+    return button
+  })
+  dialog.append(question, ...buttons)
+  screen.append(dialog)
+  buttons[0].focus({ preventScroll: true })
+  scrollToEnd()
+})
+
+const waitForApproval = async () => {
+  for (const refusal of REFUSALS) {
+    const choice = await askPermission([YES, ALWAYS, NO])
+    if (choice !== NO) return choice
+    isFast = false
+    print(refusal, 'err')
+    await sleep(1300)
+  }
+  return askPermission([YES, ALWAYS])
+}
+
+const createTreeRow = (row, index) => {
+  const line = createElement('div', index === TREE.length - 1 ? 'trunk' : '')
+  line.append(...[...row].map(char => {
+    if (char === '★') return createElement('span', 'star light', char)
+    if (!'o*'.includes(char)) return char
+    const light = createElement('span', 'light', char)
+    light.style.color = LIGHT_COLORS[Math.floor(Math.random() * LIGHT_COLORS.length)]
+    light.style.animationDelay = `${-Math.random() * 3}s`
+    return light
+  }))
+  return line
+}
+
+const createLicense = () => {
+  const license = createElement('details', 'license')
+  const agree = createElement('button', 'agree', LICENSE.agree)
+  agree.addEventListener('click', () => {
+    agree.replaceWith(createElement('div', 'line ok', LICENSE.signed))
+  }, { once: true })
+  license.append(
+    createElement('summary', '', LICENSE.command),
+    ...LICENSE.terms.map(term => createElement('div', 'line', term)),
+    agree,
+  )
+  license.addEventListener('toggle', () => license.scrollIntoView({ block: 'nearest' }))
+  return license
+}
+
+const showGift = async () => {
+  const tree = createElement('pre', 'tree')
+  tree.setAttribute('aria-hidden', 'true')
+  screen.replaceChildren(tree)
+  window.scrollTo({ top: 0 })
+  for (const [index, row] of TREE.entries()) {
+    tree.append(createTreeRow(row, index))
+    await sleep(170)
+  }
+  await sleep(500)
+
+  const gift = createElement('section', 'gift')
+  gift.append(createElement('h1', '', GIFT.title), ...GIFT.details.map(detail => createElement('div', 'line', detail)))
+  screen.append(gift)
+  await sleep(1200)
+  screen.append(createElement('p', 'message', GIFT.message), createLicense())
+}
+
+const waitForRestart = () => new Promise(resolve => {
+  const button = createElement('button', 'again', '↻ spustiť znova')
+  button.addEventListener('click', event => {
+    event.stopPropagation()
+    resolve()
+  }, { once: true })
+  screen.append(button)
+})
+
+const play = async () => {
+  isFast = false
+  screen.replaceChildren()
+  await typeCommand()
+  const progress = await install()
+  isFast = false
+  const { reply } = await waitForApproval()
+  isFast = false
+  progress.textContent = formatProgress(100)
+  print(reply, 'ok')
+  await sleep(1500)
+  await showGift()
+  await waitForRestart()
+}
+
+const createSnow = () => {
+  const flakes = Array.from({ length: 28 }, (_, index) => {
+    const flake = createElement('span', '', index % 2 ? '*' : '·')
+    const duration = 9 + Math.random() * 12
+    flake.style.left = `${Math.random() * 100}%`
+    flake.style.animationDuration = `${duration}s`
+    flake.style.animationDelay = `${-Math.random() * duration}s`
+    flake.style.setProperty('--drift', `${Math.random() * 60 - 30}px`)
+    return flake
+  })
+  document.querySelector('.snow').append(...flakes)
+}
+
+const createWire = width =>
+  Array.from({ length: Math.ceil(width / DOT_GAP) }, (_, index) => {
+    const x = index * DOT_GAP
+    const sag = Math.sin(((x % GARLAND_SWAG) / GARLAND_SWAG) * Math.PI)
+    const y = 2 + Math.round(sag * 3) * 3
+    return `<circle cx="${x}" cy="${y}" r=".8"/>`
+  }).join('')
+
+const createHalo = (centerX, centerY) => {
+  const offsets = [-16, -12, -8, -4, 0, 4, 8, 12, 16]
+  return offsets
+    .flatMap(dx => offsets.map(dy => ({ dx, dy, distance: Math.hypot(dx, dy) })))
+    .filter(({ distance }) => distance > 7 && distance < 19 && Math.random() < 0.5)
+    .map(({ dx, dy }) => `<circle cx="${centerX + dx}" cy="${centerY + dy}" r=".9"/>`)
+    .join('')
+}
+
+const createBulb = (x, index) => {
+  const y = 28
+  const delay = -Math.random() * 2.2
+  return `<g class="bulb" fill="${BULB_COLORS[index % BULB_COLORS.length]}" style="animation-delay:${delay}s">
+    <circle cx="${x}" cy="${y}" r="4"/><g class="halo">${createHalo(x, y)}</g></g>`
+}
+
+const createGarland = () => {
+  const width = Math.max(screen.parentElement.clientWidth, window.screen.width, window.screen.height)
+  const swags = Math.ceil(width / GARLAND_SWAG)
+  const bulbs = Array.from({ length: swags * 2 }, (_, index) =>
+    createBulb(Math.floor(index / 2) * GARLAND_SWAG + (index % 2 ? 80 : 32), index))
+  document.querySelector('.garland').innerHTML =
+    `<svg width="${width}" height="52"><g fill="#9c998c">${createWire(width)}</g>${bulbs.join('')}</svg>`
+}
+
+const main = async () => {
+  createGarland()
+  if (!reducedMotion) createSnow()
+  await waitForStart()
+  while (true) await play()
+}
+
+document.addEventListener('click', () => { isFast = true })
+main()
+</script>
+</body>
+</html>
