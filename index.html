@@ -88,11 +88,7 @@
   .choice:hover::before { visibility: visible; }
   .choice:hover, .dialog:not(:hover) .choice:focus { color: var(--orange); }
 
-  .tree { width: max-content; margin: 0 auto 1.4em; color: var(--green); font-family: inherit; line-height: 1.3; }
-  .tree .star { color: var(--yellow); }
-  .tree .trunk { color: var(--orange); }
-  .light { animation: glow 1.6s ease-in-out infinite alternate; }
-  @keyframes glow { from { opacity: .25; } to { opacity: 1; } }
+  .tree { display: block; margin: 0 auto 1em; }
 
   .gift { padding: 1em; border: 1px solid var(--orange); border-radius: 8px; background: var(--bg); }
   .gift h1 { margin-bottom: .5em; color: var(--orange); font-size: 1.2em; }
@@ -104,7 +100,7 @@
 
   @media (prefers-reduced-motion: reduce) {
     .snow { display: none; }
-    .light, .bulb, .bulb .halo, .typing::after { animation: none; }
+    .bulb, .bulb .halo, .typing::after { animation: none; }
   }
 </style>
 </head>
@@ -138,20 +134,24 @@ const REFUSALS = [
 const YES = { label: '1. Áno', reply: '✓ povolené' }
 const NO = { label: '2. Nie, všetko zvládnem sám' }
 
-const TREE = [
-  '          ★          ',
-  '         /o\\         ',
-  '        /  *\\        ',
-  '       /_o___\\       ',
-  '        / * \\        ',
-  '       / o  *\\       ',
-  '      /_*___o_\\      ',
-  '       /  o  \\       ',
-  '      / *   o \\      ',
-  '     / o  *    \\     ',
-  '    /____o___*__\\    ',
-  '         |_|         ',
-]
+const TREE = {
+  columns: 37,
+  rows: 26,
+  cellWidth: 7.2,
+  cellHeight: 11.5,
+  tilt: 0.16,
+  secondsPerTurn: 9,
+  tiers: [
+    { top: 18, bottom: 92, topRadius: 3, bottomRadius: 50 },
+    { top: 78, bottom: 165, topRadius: 14, bottomRadius: 80 },
+    { top: 146, bottom: 240, topRadius: 30, bottomRadius: 110 },
+  ],
+  trunk: { top: 240, bottom: 292, radius: 13 },
+  lights: 34,
+  lightTurns: 5,
+}
+const NEEDLE_CHARS = '.:-=+*#'
+const NEEDLE_COLORS = ['#34452c', '#465f3a', '#587849', '#6b9159', '#7fab69', '#97c47e', '#b4dc9a']
 
 const GIFT = {
   title: '🎁 Claude Pro na 6 mesiacov',
@@ -174,7 +174,6 @@ const LICENSE = {
   signed: '✓ podpísané, platí aj cez skúškové',
 }
 
-const LIGHT_COLORS = ['var(--orange)', 'var(--red)', 'var(--yellow)', 'var(--text)']
 const BAR_WIDTH = 15
 
 const BULB_COLORS = ['#e8635a', '#f5c04e', '#5b8def', '#62b87a', '#ec77ad']
@@ -267,17 +266,127 @@ const waitForApproval = async () => {
   return askPermission([YES])
 }
 
-const createTreeRow = (row, index) => {
-  const line = createElement('div', index === TREE.length - 1 ? 'trunk' : '')
-  line.append(...[...row].map(char => {
-    if (char === '★') return createElement('span', 'star light', char)
-    if (!'o*'.includes(char)) return char
-    const light = createElement('span', 'light', char)
-    light.style.color = LIGHT_COLORS[Math.floor(Math.random() * LIGHT_COLORS.length)]
-    light.style.animationDelay = `${-Math.random() * 3}s`
-    return light
-  }))
-  return line
+const clamp = (value, min, max) => Math.min(max, Math.max(min, value))
+
+const createNeedles = () => TREE.tiers.flatMap(({ top, bottom, topRadius, bottomRadius }) => {
+  const points = []
+  for (let y = top; y <= bottom; y += 5) {
+    const progress = (y - top) / (bottom - top)
+    const radius = topRadius + (bottomRadius - topRadius) * progress
+    const count = Math.ceil((2 * Math.PI * radius) / 4)
+    for (let index = 0; index < count; index++) {
+      const angle = (index / count) * 2 * Math.PI
+      const branch = Math.cos(angle * 9)
+      points.push({
+        angle,
+        y: y + branch * 4 * progress,
+        radius: radius * (1 + 0.08 * branch * progress),
+        shade: 0.6 + 0.4 * progress + (Math.random() - 0.5) * 0.3,
+      })
+    }
+  }
+  return points
+})
+
+const createTrunk = () => {
+  const { top, bottom, radius } = TREE.trunk
+  const points = []
+  for (let y = top; y <= bottom; y += 5) {
+    for (let angle = 0; angle < 2 * Math.PI; angle += 0.25) points.push({ angle, y, radius, isTrunk: true })
+  }
+  return points
+}
+
+const getTreeRadius = y => Math.max(...TREE.tiers
+  .filter(({ top, bottom }) => y >= top && y <= bottom)
+  .map(({ top, bottom, topRadius, bottomRadius }) =>
+    topRadius + (bottomRadius - topRadius) * ((y - top) / (bottom - top))))
+
+const createLights = () => Array.from({ length: TREE.lights }, (_, index) => {
+  const progress = Math.sqrt((index + 1) / TREE.lights)
+  const y = 28 + progress * 206
+  return {
+    angle: progress * TREE.lightTurns * 2 * Math.PI,
+    y,
+    radius: getTreeRadius(y) + 5,
+    color: BULB_COLORS[index % BULB_COLORS.length],
+    phase: Math.random() * 2 * Math.PI,
+  }
+})
+
+const getGlyph = (point, x, z, time) => {
+  if (point.color) {
+    const glow = reducedMotion ? 1 : 0.5 + 0.5 * Math.sin(time / 350 + point.phase)
+    return { char: '●', color: point.color, alpha: 0.35 + 0.65 * glow }
+  }
+  const light = 0.45 + (0.5 * z - 0.25 * x) / point.radius
+  if (point.isTrunk) return { char: '|', color: '#d97757', alpha: clamp(light, 0.3, 1) }
+  const level = Math.floor(clamp(light * point.shade, 0, 0.99) * NEEDLE_CHARS.length)
+  return { char: NEEDLE_CHARS[level], color: NEEDLE_COLORS[level], alpha: 1 }
+}
+
+const createTree = () => {
+  const { columns, rows, cellWidth, cellHeight, tilt } = TREE
+  const width = columns * cellWidth
+  const height = rows * cellHeight
+  const scale = window.devicePixelRatio || 1
+  const canvas = createElement('canvas', 'tree')
+  canvas.setAttribute('aria-hidden', 'true')
+  canvas.width = width * scale
+  canvas.height = height * scale
+  canvas.style.width = `${width}px`
+  canvas.style.height = `${height}px`
+
+  const context = canvas.getContext('2d')
+  context.scale(scale, scale)
+  context.textAlign = 'center'
+  context.textBaseline = 'middle'
+  const points = [...createNeedles(), ...createTrunk(), ...createLights()]
+
+  const draw = (rotation, visibleRows, time) => {
+    const cells = new Map()
+    for (const point of points) {
+      const angle = point.angle + rotation
+      const x = Math.cos(angle) * point.radius
+      const z = Math.sin(angle) * point.radius
+      const column = Math.floor((width / 2 + x) / cellWidth)
+      const row = Math.floor((point.y + z * tilt) / cellHeight)
+      if (row < rows - visibleRows) continue
+      const key = row * columns + column
+      if (z > (cells.get(key)?.z ?? -Infinity)) cells.set(key, { point, x, z, row, column })
+    }
+
+    context.clearRect(0, 0, width, height)
+    context.font = 'bold 12px ui-monospace, "SF Mono", Menlo, Consolas, "Roboto Mono", monospace'
+    for (const { point, x, z, row, column } of cells.values()) {
+      const { char, color, alpha } = getGlyph(point, x, z, time)
+      context.globalAlpha = alpha
+      context.fillStyle = color
+      context.fillText(char, (column + 0.5) * cellWidth, (row + 0.5) * cellHeight)
+    }
+
+    if (visibleRows < rows) return
+    context.globalAlpha = reducedMotion ? 1 : 0.8 + 0.2 * Math.sin(time / 300)
+    context.fillStyle = '#f5c04e'
+    context.font = '24px ui-monospace, monospace'
+    context.fillText('★', width / 2, 13)
+  }
+
+  return { canvas, draw }
+}
+
+const spinTree = ({ canvas, draw }) => {
+  const startedAt = performance.now()
+  let drawnAt = 0
+  const tick = time => {
+    if (!canvas.isConnected) return
+    if (time - drawnAt > 40) {
+      drawnAt = time
+      draw(((time - startedAt) / 1000 / TREE.secondsPerTurn) * 2 * Math.PI, TREE.rows, time)
+    }
+    requestAnimationFrame(tick)
+  }
+  requestAnimationFrame(tick)
 }
 
 const createLicense = () => {
@@ -296,15 +405,15 @@ const createLicense = () => {
 }
 
 const showGift = async () => {
-  const tree = createElement('pre', 'tree')
-  tree.setAttribute('aria-hidden', 'true')
-  screen.replaceChildren(tree)
+  const tree = createTree()
+  screen.replaceChildren(tree.canvas)
   window.scrollTo({ top: 0 })
-  for (const [index, row] of TREE.entries()) {
-    tree.append(createTreeRow(row, index))
-    await sleep(170)
+  for (let visibleRows = 1; visibleRows <= TREE.rows; visibleRows++) {
+    tree.draw(0, visibleRows, 0)
+    await sleep(80)
   }
-  await sleep(500)
+  if (!reducedMotion) spinTree(tree)
+  await sleep(700)
 
   const gift = createElement('section', 'gift')
   gift.append(createElement('h1', '', GIFT.title), ...GIFT.details.map(detail => createElement('div', 'line', detail)))
